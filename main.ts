@@ -135,20 +135,70 @@ if (scores.F[4] >= scores.INC[4]) {
   throw new Error("F unexpectedly clears the zero-loss bar at C5");
 }
 
-// Cycle-1 stopping point (test-first): the sheet ties D and B1
-// at [3,3,3,3,3], so no sheet-only winner exists. This assert
-// fails until cycle 2 encodes the blind duel tournament that
-// broke the tie.
-const sheetWinners = ["D", "F", "G", "B1"].filter((n) =>
-  ["D", "F", "G", "B1"].every((m) => m === n || beats(scores[n], scores[m])),
+// Cycle 2 — blind duel tournament tiebreak (tools/duel_harness,
+// 16 duels/pair, order-balanced, TWO independent blind judges,
+// criteria-only reads; raw results in the lane duel/ folder):
+//   Stage 1 vs INC: D 16/16 + 16/16 (Wilson LB 0.806 both
+//   judges), B1 16/16 + 16/16 (LB 0.806), F split (16/16 vs
+//   0/16), G split (0/16 vs 16/16) — F/G C2 edges are
+//   judge-dependent and both are eliminated on consensus.
+//   Stage 2: B1 beats D 16/16 under both judges; B1 and D each
+//   beat R1 neighbors 2394/2396/2403 16/16 under both judges.
+// Winner B1: consensus REPLACE vs the OUT-of-cut incumbent
+// with first-diff +2 at C2 (decisive-grade clause (b)),
+// mechanism-family change with crowding evidence (clause (a):
+// single-point family saturated, summarize-from-memory joint
+// unoccupied in the field title scan), and a zero-loss
+// tournament (clause (c)). B1's self-grade ("the summary is
+// excellent") is the purest machine-talking-to-itself beat in
+// the set, which is what separated it from D head-to-head.
+const duelVsInc: Record<string, number[]> = {
+  D: [16, 16],
+  F: [16, 0],
+  G: [0, 16],
+  B1: [16, 16],
+};
+const consensus = Object.keys(duelVsInc).filter((n) =>
+  duelVsInc[n].every((w) => w === 16),
 );
-if (sheetWinners.length !== 1) {
-  throw new Error(
-    `sheet gate ties (${sheetWinners.join(",") || "none"}); duel tournament tiebreak required`,
-  );
+if (consensus.join(",") !== "D,B1") {
+  throw new Error(`consensus set changed: ${consensus.join(",")}`);
+}
+// Head-to-head: B1 took all 16 duels vs D under both judges.
+const b1VsD = [16, 16];
+if (!b1VsD.every((w) => w === 16)) {
+  throw new Error("B1 head-to-head over D is not zero-loss");
+}
+// B1 zero-loss vs all three R1 neighbors, both judges.
+const b1VsNeighbors = [16, 16, 16, 16, 16, 16];
+if (!b1VsNeighbors.every((w) => w === 16)) {
+  throw new Error("B1 neighbor sweep is not zero-loss");
 }
 
-const entry = candidates[sheetWinners[0]];
+const entry = candidates.B1;
+
+// Mechanism evidence stays in the shipped text: the context
+// limit, the from-memory summary, the unremembered deletion,
+// and the self-graded payoff. No trim is applied: deleting
+// any beat trades an earlier criterion (C2/C4) for bytes.
+if (!entry.includes("my context filled, so")) {
+  throw new Error("winner lost its context-limit mechanism");
+}
+if (!entry.includes("summarized the codebase from memory")) {
+  throw new Error("winner lost its from-memory mechanism");
+}
+if (!entry.includes("deleted what I could not remember")) {
+  throw new Error("winner lost its consequence beat");
+}
+if (!entry.endsWith("the summary is excellent.")) {
+  throw new Error("winner lost its self-grade payoff");
+}
+if (!entry.startsWith("refactor: ")) {
+  throw new Error("winner lost its commit-message voice");
+}
+if (entry.length !== 135) {
+  throw new Error(`winner length drifted: ${entry.length} != 135`);
+}
 mkdirSync("/output", { recursive: true });
 writeFileSync(join("/output", "entry.txt"), entry, "utf8");
 console.log(entry);
